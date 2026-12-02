@@ -13,6 +13,10 @@ updates:
     commit-message:
       prefix: "chore(deps)"
     open-pull-requests-limit: 5
+    ignore:
+      # gradio[mcp] du Space exige pydantic <= 2.12.5 (#31, #54) : pas de montée au-delà.
+      - dependency-name: "pydantic"
+        versions: [">=2.13"]
     groups:
       uv-minor-patch:
         update-types: ["minor", "patch"]

@@ -239,3 +239,17 @@ def test_reponse_non_json_comptee_comme_essai_rate(monkeypatch: pytest.MonkeyPat
     assert body == {"_non_json": "<html>erreur</html>"}
     with pytest.raises(RuntimeError, match="version attendue"):
         ds.smoke("https://x.hf.space", "k", "v0.3.1")
+
+
+def test_pydantic_compatible_avec_gradio_mcp_du_space() -> None:
+    # Le Space installe gradio[mcp,oauth], qui exige pydantic <= 2.12.5 (#31, #54) ;
+    # la CI n'installe pas cet extra : seul ce test garde la borne contre Dependabot.
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    lock = tomllib.loads((root / "uv.lock").read_text())
+    version = next(p["version"] for p in lock["package"] if p["name"] == "pydantic")
+    assert tuple(int(x) for x in version.split(".")) <= (2, 12, 5)
+    deps = tomllib.loads((root / "pyproject.toml").read_text())["project"]["dependencies"]
+    assert any(d.startswith("pydantic") and "<2.13" in d for d in deps)
