@@ -66,14 +66,13 @@ def score(
     sk_id_curr: int | None = None,
     timings: dict[str, float] | None = None,
 ) -> PredictionResponse:
-    """Prédit pour un client déjà validé ; `timings["inference_ms"]` = `model.predict` seul."""
+    """Prédit pour un client déjà validé ; `timings["inference_ms"]` = encodage + score."""
     values = client.model_dump()
-    frame = pd.DataFrame([values], columns=list(FEATURE_ORDER))
     start = time.perf_counter()
-    row = model.predict(frame).iloc[0]
+    prob = model.score_record(values)
     if timings is not None:
         timings["inference_ms"] = (time.perf_counter() - start) * 1000
-    return _response(model, values, float(row["prob_default"]), sk_id_curr)
+    return _response(model, values, prob, sk_id_curr)
 
 
 def _response(
@@ -98,9 +97,8 @@ def explain(
     """Prédiction + contributions SHAP ; `timings["inference_ms"]` = encodage, score et
     contributions (client encodé une seule fois)."""
     values = client.model_dump()
-    frame = pd.DataFrame([values], columns=list(FEATURE_ORDER))
     start = time.perf_counter()
-    prob, base, contributions = model.explain_row(frame)
+    prob, base, contributions = model.explain_record(values)
     if timings is not None:
         timings["inference_ms"] = (time.perf_counter() - start) * 1000
     prediction = _response(model, values, prob, None)

@@ -4,8 +4,8 @@
 
 Mesure en processus (TestClient : ASGI + validation + modèle, sans réseau) sur les vrais
 artefacts (`artifacts/`), en séparant la latence totale d'une requête `/predict` et le temps
-d'inférence seul (`ScoringModel.predict`). Le résultat sert de référence avant/après
-optimisation (rapport v0.4.0) : ne comparer que des mesures faites sur la même machine.
+d'inférence seul (`ScoringModel.score_record`, le chemin de `/predict`). Rapport
+d'optimisation : `docs/optimisation.md` ; ne comparer que des mesures de la même machine.
 """
 
 from __future__ import annotations
@@ -21,14 +21,13 @@ from pathlib import Path
 
 import lightgbm as lgb
 import numpy as np
-import pandas as pd
 from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from credit_scoring.api.app import app  # noqa: E402
-from credit_scoring.api.features_schema import EXAMPLE_CLIENT, FEATURE_ORDER  # noqa: E402
+from credit_scoring.api.features_schema import EXAMPLE_CLIENT  # noqa: E402
 from credit_scoring.model import get_model  # noqa: E402
 
 KEY = "bench"
@@ -82,11 +81,10 @@ def main() -> int:
                 raise SystemExit(f"Requête refusée : {response.text}")
 
         model = get_model()
-        frame = pd.DataFrame([EXAMPLE_CLIENT], columns=list(FEATURE_ORDER))
         inference: list[float] = []
         for _ in range(args.n):
             start = time.perf_counter()
-            model.predict(frame)
+            model.score_record(EXAMPLE_CLIENT)  # chemin servi par /predict depuis le #19
             inference.append((time.perf_counter() - start) * 1000)
 
     result = {

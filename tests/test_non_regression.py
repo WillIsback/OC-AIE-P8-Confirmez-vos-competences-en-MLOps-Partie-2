@@ -45,6 +45,22 @@ def test_scores_identiques_a_p6(model_dir: Path) -> None:
     assert (predicted["decision"] == reference["decision"]).all()
 
 
+def test_chemin_rapide_de_l_api_identique_a_p6(model_dir: Path) -> None:
+    # Chemin optimisé (#19) : encodage numpy client par client et un seul thread, sur les
+    # valeurs telles que l'API les reçoit (NaN → None). Mêmes scores, mêmes décisions.
+    from credit_scoring.api.scoring import load_demo_clients
+
+    model = load_model(model_dir)
+    clients = load_demo_clients(model_dir)
+    reference = pd.read_csv(model_dir / "reference_predictions.csv").set_index("SK_ID_CURR")
+    scores = pd.Series({sk: model.score_record(values) for sk, values in clients.items()})
+    scores = scores.reindex(reference.index)
+
+    ecart = (scores - reference["prob_default"]).abs().max()
+    assert ecart <= TOLERANCE, f"écart max {ecart:.3e} > {TOLERANCE}"
+    assert ((scores >= model.threshold).astype(int) == reference["decision"]).all()
+
+
 def test_seuil_et_tracabilite(model_dir: Path) -> None:
     model = load_model(model_dir)
     assert model.version == "home-credit-serving v2"

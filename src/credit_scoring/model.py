@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from pathlib import Path
@@ -34,6 +35,9 @@ FEATURES_FILE = "features.json"
 MODEL_FILE = "model.txt"
 DEFAULT_MODEL_DIR = Path("artifacts")
 UNKNOWN_CATEGORY = -1.0
+# Un client à la fois : un seul thread OpenMP. Le pool multithread n'accélère pas une
+# ligne et ajoutait une queue p95 de ~6 ms (mesures du #19, docs/optimisation.md).
+SINGLE_ROW: dict[str, Any] = {"num_threads": 1}
 
 
 class ArtifactError(RuntimeError):
@@ -114,15 +118,47 @@ class ScoringModel:
                 columns.append(codes.astype("float64").to_numpy())
         return np.column_stack(columns)
 
-    def explain_row(self, frame: pd.DataFrame) -> tuple[float, float, np.ndarray]:
+    @cached_property
+    def _plan(self) -> tuple[tuple[str, dict[str, float] | None], ...]:
+        """(colonne, table de codes ou None) dans l'ordre du modèle ; calculé une fois."""
+        return tuple((c, self.features.categories.get(c)) for c in self.features.model_columns)
+
+    def encode_record(self, values: Mapping[str, Any]) -> np.ndarray:
+        """Matrice d'une ligne pour un seul client, sans pandas : même résultat que `encode` (#19).
+
+        Chemin de l'API : construire un DataFrame d'une ligne puis convertir 122 colonnes
+        une à une coûtait ~12 ms par appel, contre ~0,02 ms ici (docs/optimisation.md).
+        """
+        row = np.empty((1, len(self._plan)), dtype="float64")
+        for j, (col, mapping) in enumerate(self._plan):
+            if col not in values:
+                raise ValueError(f"Features absentes : {col}")
+            value = values[col]
+            if mapping is not None:
+                row[0, j] = mapping.get(value, UNKNOWN_CATEGORY)
+            elif value is None:
+                row[0, j] = np.nan
+            else:
+                try:
+                    row[0, j] = float(value)
+                except (TypeError, ValueError) as exc:
+                    raise ValueError(f"Valeur non numérique pour {col} : {value!r}") from exc
+        return row
+
+    def score_record(self, values: Mapping[str, Any]) -> float:
+        """Score de défaut d'un client (chemin rapide de l'API)."""
+        matrix = self.encode_record(values)
+        return float(self.booster.predict(matrix, **SINGLE_ROW)[0])
+
+    def explain_record(self, values: Mapping[str, Any]) -> tuple[float, float, np.ndarray]:
         """(score, valeur de base, contributions SHAP) d'un client, encodé une seule fois.
 
         TreeSHAP natif de LightGBM, en log-odds, dans l'ordre de `features.model_columns` :
-        base + somme des contributions = logit du score. Une seule ligne attendue.
+        base + somme des contributions = logit du score.
         """
-        matrix = self.encode(frame)
-        proba = float(np.asarray(self.booster.predict(matrix), dtype="float64")[0])
-        raw = np.asarray(self.booster.predict(matrix, pred_contrib=True))
+        matrix = self.encode_record(values)
+        proba = float(self.booster.predict(matrix, **SINGLE_ROW)[0])
+        raw = np.asarray(self.booster.predict(matrix, pred_contrib=True, **SINGLE_ROW))
         row = raw[0].astype("float64")
         return proba, float(row[-1]), row[:-1]
 
