@@ -80,6 +80,27 @@ Clients tirés de `clients.db` de P6 (jeu de test Kaggle, local), envoyés tels 
 écart au jeu d'entraînement est une vraie dérive. 5 % de requêtes violent une règle métier
 (422) et 2 % n'ont pas de clé (401).
 
+## Captures du stockage (livrable 7)
+
+Captures rangées dans [`docs/monitoring/`](monitoring/) :
+
+| Capture | Ce qu'elle montre |
+|---|---|
+| `space-monitoring-30j.png` | dashboard du Space sur 30 jours : 3 000 appels de production simulés lus dans Neon, avec acceptation, latence p50 et p95, inférence et distribution des scores |
+| `neon-tables.png` (👤) | console Neon : projet `credit-scoring-P8` en région `aws-eu-central-1`, tables `prediction_logs` et `drift_reports` |
+| `neon-requete.png` (👤) | console SQL Neon : une requête de la section suivante (volume et latence par heure) |
+
+![dashboard Monitoring du Space, 30 jours](monitoring/space-monitoring-30j.png)
+
+**Adéquation aux exigences du monitoring** : chaque indicateur demandé est lu dans une
+colonne stockée.
+- Distribution des scores : `prob_default`.
+- Latence : `latency_ms`.
+- Temps d'inférence : `inference_ms`.
+- Anomalies opérationnelles : `status_code` et `error_type`.
+- Dérive : `features`, en JSONB, comparé à la référence.
+- Dernier rapport de dérive : la table `drift_reports`.
+
 ## Requêtes d'exemple (console SQL Neon)
 
 ```sql

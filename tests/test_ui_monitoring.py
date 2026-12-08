@@ -196,3 +196,11 @@ def test_erreur_sur_la_derive_n_efface_pas_les_indicateurs(
     assert hist["count"].sum() == 1 and "tile-value" in tiles
     assert "indisponible" in drift_html
     assert message == ""
+
+
+def test_heures_en_libelles_lisibles(engine: Any) -> None:
+    # Le navigateur affichait l'axe temporel en millisecondes epoch : libellés textuels,
+    # dont l'ordre alphabétique est l'ordre chronologique.
+    insert(engine, prediction_logs, log(5), log(90))
+    _, _, hourly, *_ = refresh(engine)
+    assert list(hourly["hour"]) == ["2026-11-23 10h", "2026-11-23 11h"]

@@ -19,6 +19,10 @@ Variables facultatives : `DRIFT_REFERENCE` (Parquet local au lieu du dataset HF 
 Evidently interactif est écrit dans `reports/drift-report.html` (non versionné).
 
 La version versionnée a été exécutée sur une base locale alimentée par
-`scripts/simulate_traffic.py` (1 500 clients du jeu de test, contre l'application locale) ;
-elle sera réexécutée sur Neon après la simulation contre le Space. Elle ne contient que des
-agrégats. Les sections 5 et 6 (interprétation, seuils et action) sont la part de William.
+`scripts/simulate_traffic.py` : 3 000 appels, dont 2 803 réussis, envoyés par 3 000
+clients du jeu de test à l'application locale. La référence est le même échantillon
+stratifié de 20 000 lignes. Le notebook ne contient que des agrégats.
+- La section 5 donne l'interprétation, la section 6 les seuils et le plan d'action.
+- Une seconde simulation indépendante (1 374 appels) donne le même diagnostic.
+- Sur Neon (3 000 appels du Space), relancer la commande ci-dessus avec la `DATABASE_URL`
+  de production.
