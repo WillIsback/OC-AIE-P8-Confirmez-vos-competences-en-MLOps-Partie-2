@@ -83,7 +83,7 @@ n'affiche que des agrégats.
 |---|---|---|
 | appels, taux d'acceptation | volume et part de crédits accordés (≈ 76 % en production simulée) | — |
 | taux d'erreur | part des 4xx et 5xx : 4xx = appelant, 5xx = service | 5 % |
-| latence p50 / p95 | temps total de réponse du serveur (p95 ≈ 17 ms sur le Space) | 50 ms (p95) |
+| latence p50 / p95 | temps total de réponse du serveur (p95 ≈ 17 ms sur le Space en v0.4.1, avant optimisation) | 50 ms (p95) |
 | inférence p50 / p95 | temps du modèle seul, encodage compris | — |
 | distribution des scores | forme de `prob_default` autour du seuil 0,535 | — |
 | dérive des données | part des 122 features en dérive, et dérive du score (dernier job quotidien) | 30 % · 0,1 |
@@ -113,8 +113,15 @@ dans [docs/monitoring.md](docs/monitoring.md).
 
 ## Optimisation
 
-Le profiling, les essais, les gains mesurés et la configuration finale sont dans
-[docs/optimisation.md](docs/optimisation.md).
+Le profiling (`scripts/profile_inference.py`) a montré que LightGBM pèse moins de 1 % de
+la requête : les trois quarts du temps partaient dans la conversion du client par pandas.
+- **Retenu** : conversion en numpy direct, et un seul thread LightGBM par requête.
+  `/predict` passe de 15,6 à 2,0 ms en médiane (−87 %), avec des scores identiques à P6
+  (écart maximal de 0 sur 1 000 clients).
+- **Écarté** : ONNX Runtime (gain de 0,04 ms, écart en float32, pas de SHAP) et le GPU
+  (sur une seule ligne, le transfert coûte plus que le calcul).
+
+Le rapport complet est dans [docs/optimisation.md](docs/optimisation.md).
 
 ## Tests et qualité
 
