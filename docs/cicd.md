@@ -56,11 +56,21 @@ répond à une prédiction authentifiée. L'image GHCR reste publiée pour un h�
 Le Space reçoit un jeton **en lecture seule** : un conteneur compromis ne peut ni modifier
 le modèle ni redéployer le Space.
 
+## Environnement `monitoring` des jobs planifiés (#60)
+
+`ml-models` exige une approbation manuelle : elle protège la release et le déploiement.
+Un job planifié ne peut pas attendre cette approbation : les runs de 03:00 et de 04:00
+restaient en attente, puis étaient annulés au bout de 24 h. Les deux jobs planifiés
+utilisent donc l'environnement `monitoring`, lui aussi limité à `main` mais sans
+relecteur. Ils ne déploient rien : ils lisent Neon et Hugging Face, puis écrivent dans
+`drift_reports` ou dans le dataset d'archive.
+
 ## Planifié (`archive-logs.yml`)
 
 Chaque jour à 03:00 UTC (et à la main, avec une durée courte pour la démo) : archivage des
 journaux de plus de 30 jours dans un dataset Hugging Face privé, puis purge dans Neon
-(`docs/monitoring.md`). Environnement `ml-models` (`DATABASE_URL`, `HF_TOKEN`).
+(`docs/monitoring.md`). Environnement `monitoring` (`DATABASE_URL`, `HF_TOKEN` en écriture
+sur le dataset d'archive).
 
 ## Planifié (`drift-analysis.yml`)
 
@@ -74,5 +84,5 @@ HF privé), dans le sous-projet `analysis/`.
   aucune ligne client, seulement des histogrammes par feature, mais il révèle les
   distributions marginales de la référence (données Kaggle). C'est assumé pour la
   démonstration ; sur un projet réel, on le publierait dans un espace privé.
-- Environnement `ml-models` : `DATABASE_URL`, et `HF_TOKEN` pour lire le modèle et la
+- Environnement `monitoring` : `DATABASE_URL`, et `HF_TOKEN` pour lire le modèle et la
   référence.

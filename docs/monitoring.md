@@ -63,7 +63,7 @@ locale aurait perdu les données à chaque release.
 | Pseudonymisation | `SK_ID_CURR` jamais stocké en clair (HMAC dérivé de la clé d'API ; une rotation de la clé change les pseudonymes) ; `path` = gabarit de route, sans l'identifiant |
 | Limitation de la conservation | 30 jours en base, archives supprimées avec le projet |
 | Localisation | Neon en UE (Francfort), dataset d'archive privé |
-| Sécurité | accès par secret (`DATABASE_URL`, environnement GitHub `ml-models` limité à `main`, secret du Space) ; chiffrement au repos assuré par Neon ; TLS obligatoire (`sslmode=require`) |
+| Sécurité | accès par secret (`DATABASE_URL`, environnements GitHub `ml-models` et `monitoring` limités à `main`, secret du Space) ; chiffrement au repos assuré par Neon ; TLS obligatoire (`sslmode=require`) |
 | Pistes non implémentées (oral) | chiffrement applicatif des colonnes sensibles ; rôles Postgres séparés (écriture seule pour l'API, lecture seule pour le dashboard) |
 
 Les features restent des données personnelles (revenus, âge, genre) : elles sont gardées
