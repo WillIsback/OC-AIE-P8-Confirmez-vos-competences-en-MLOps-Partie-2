@@ -102,9 +102,10 @@ La réponse est celle de `/predict`, avec un champ `explanation` en plus :
 ```
 
 - **Calcul** : TreeSHAP natif de LightGBM (`booster.predict(X, pred_contrib=True)`).
-  Le calcul est exact, n'ajoute aucune dépendance et coûte environ 1,6 ms de plus qu'un
-  `/predict` (médianes locales de `inference_ms` pour 100038 : 12,6 ms contre 14,2 ms). Le
-  client n'est encodé qu'une fois pour le score et les contributions.
+  Le calcul est exact, n'ajoute aucune dépendance et coûte environ 1,2 ms de plus qu'un
+  `/predict` (médianes locales : `/predict` 2,0 ms, `/predict/explain` 3,5 ms, voir
+  `docs/optimisation.md`). Le client n'est encodé qu'une fois pour le score et les
+  contributions.
 - **Unité : log-odds.** Voici comment l'explication reconstitue le score :
   `base_value + Σ top.contribution + others = logit(prob_default)`, où
   `logit(p) = ln(p / (1 − p))`. Pour le client 100038, l'écart est de 2·10⁻¹⁵.
@@ -135,13 +136,14 @@ La réponse est celle de `/predict`, avec un champ `explanation` en plus :
 ## Latence locale
 
 `uv run python scripts/bench_latency.py` (1 000 requêtes `/predict` en processus, après 50
-de chauffe, vrais artefacts) — 22/11/2026 :
+de chauffe, vrais artefacts) :
 
-| Mesure | p50 | p95 | p99 |
-|---|---|---|---|
-| latence totale | 13,2 ms | **14,4 ms** | 15,6 ms |
-| inférence seule (`ScoringModel.predict`) | 10,3 ms | 11,0 ms | 12,4 ms |
+| Mesure | 22/11/2026 (v0.3) p50 / p95 / p99 | 08/12/2026 (v0.5, #19) p50 / p95 / p99 |
+|---|---|---|
+| latence totale | 13,2 / **14,4** / 15,6 ms | 1,96 / **2,33** / 2,64 ms |
+| inférence seule | 10,3 / 11,0 / 12,4 ms | 0,10 / 0,13 / 0,15 ms |
 
 Machine : AMD Ryzen 7 5700G (16 threads), Linux 6.8, Python 3.12.3, LightGBM 4.7.0.
-L'inférence (2 983 arbres) représente ~77 % de la latence : c'est la cible du rapport
-d'optimisation (v0.4.0). Ne comparer qu'à des mesures faites sur la même machine.
+L'inférence représentait ~77 % de la latence, dont l'essentiel dans l'encodage pandas et non
+dans les 2 983 arbres : détail, hypothèses et non-régression dans `docs/optimisation.md`.
+Ne comparer qu'à des mesures faites sur la même machine.
