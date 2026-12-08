@@ -165,10 +165,13 @@ def on_refresh(
         drift_block = DRIFT_DOWN.format(kind=type(exc).__name__)
     hist = metrics.score_histogram(logs)
     hist["bin"] = hist["bin"].map(lambda b: f"{b:.2f}")
+    hourly = metrics.hourly(logs)
+    # Libellés textuels : l'axe temporel s'affichait en millisecondes epoch dans le navigateur.
+    hourly["hour"] = [f"{h:%Y-%m-%d %H}h" for h in hourly["hour"]]
     return (
         tiles_html(metrics.summary(logs)),
         hist,
-        metrics.hourly(logs),
+        hourly,
         metrics.errors_by_type(logs),
         drift_block,
         "",
