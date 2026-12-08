@@ -697,7 +697,7 @@ dev = [
     { name = "gradio", specifier = "==6.32.0" },
     { name = "httpx2" },
     { name = "mypy" },
-    { name = "pandas-stubs", specifier = ">=3.1.0.261029" },
+    { name = "pandas-stubs", specifier = ">=3.1.2.261202" },
     { name = "pyarrow", specifier = ">=26.0.1" },
     { name = "pytest" },
     { name = "pytest-cov" },
