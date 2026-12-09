@@ -27,6 +27,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 FROM python:3.12-slim
 # Correctifs de sécurité Debian publiés après l'image de base (sinon le scan Trivy
 # de la release bloque sur des CVE déjà corrigées en amont).
+# APT_REFRESH (date du jour, passée par la release) : invalide cette couche dans le cache
+# de couches GitHub, sinon un « upgrade » ancien est resservi tel quel (#66).
+ARG APT_REFRESH=
 # libgomp1 : runtime OpenMP requis par LightGBM (absent de l'image slim).
 # pip est retiré : l'environnement arrive tout prêt du builder, et pip embarque ses propres
 # copies de msgpack, urllib3 et setuptools, signalées par Trivy (release v0.1.0 bloquée).
