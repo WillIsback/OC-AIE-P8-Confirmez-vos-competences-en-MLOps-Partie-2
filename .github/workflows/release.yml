@@ -183,7 +183,9 @@ jobs:
         shell: bash
         env:
           REPO: ${{ github.repository }}
-        run: echo "image=ghcr.io/${REPO,,}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "image=ghcr.io/${REPO,,}" >> "$GITHUB_OUTPUT"
+          echo "today=$(date -u +%F)" >> "$GITHUB_OUTPUT"
 
       - name: Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -201,6 +203,7 @@ jobs:
             ${{ steps.name.outputs.image }}:latest
           build-args: |
             VERSION=${{ needs.detect.outputs.version }}
+            APT_REFRESH=${{ steps.name.outputs.today }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.detect.outputs.version }}
