@@ -253,3 +253,24 @@ def test_pydantic_compatible_avec_gradio_mcp_du_space() -> None:
     assert tuple(int(x) for x in version.split(".")) <= (2, 12, 5)
     deps = tomllib.loads((root / "pyproject.toml").read_text())["project"]["dependencies"]
     assert any(d.startswith("pydantic") and "<2.13" in d for d in deps)
+
+
+def test_gradio_epingle_comme_le_sdk_du_space() -> None:
+    # Le Space installe gradio[mcp,oauth]==GRADIO_VERSION ; une autre version dans les
+    # requirements rend l'installation impossible (#61).
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
+    assert f"gradio=={ds.GRADIO_VERSION}" in project["optional-dependencies"]["ui"]
+
+
+def test_pandas_2_admis_pour_le_sous_projet_analysis() -> None:
+    # analysis/ (Evidently 0.7.23) tourne en pandas 2.3 et dépend du paquet racine (#61).
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    deps = tomllib.loads((root / "pyproject.toml").read_text())["project"]["dependencies"]
+    assert "pandas>=2.2" in deps

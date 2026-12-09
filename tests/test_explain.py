@@ -52,9 +52,10 @@ def with_nulls() -> dict[str, Any]:
 def test_contributions_base_plus_somme_egale_logit(api_artifacts: Path) -> None:
     model = load_model(api_artifacts)
     frame = pd.DataFrame([EXAMPLE_CLIENT], columns=list(FEATURE_ORDER))
-    _, base, contributions = model.explain_row(frame)
+    prob_fast, base, contributions = model.explain_record(EXAMPLE_CLIENT)
     assert contributions.shape == (len(model.features.model_columns),)
     prob = float(model.predict(frame)["prob_default"].iloc[0])
+    assert prob_fast == prob
     assert base + contributions.sum() == pytest.approx(logit(prob), abs=1e-6)
 
 
@@ -191,13 +192,13 @@ def test_explain_encode_le_client_une_seule_fois(
     from credit_scoring.model import ScoringModel
 
     calls: list[int] = []
-    original = ScoringModel.encode
+    original = ScoringModel.encode_record
 
-    def counting(self: ScoringModel, frame: pd.DataFrame) -> Any:
+    def counting(self: ScoringModel, values: Any) -> Any:
         calls.append(1)
-        return original(self, frame)
+        return original(self, values)
 
-    monkeypatch.setattr(ScoringModel, "encode", counting)
+    monkeypatch.setattr(ScoringModel, "encode_record", counting)
     model = load_model(api_artifacts)
     explain(model, ClientFeatures.model_validate(EXAMPLE_CLIENT))
     assert len(calls) == 1

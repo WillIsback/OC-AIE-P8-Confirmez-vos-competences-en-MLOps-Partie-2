@@ -27,8 +27,9 @@ jobs:
     name: Analyse de dérive
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    # DATABASE_URL et HF_TOKEN : secrets de l'environnement ml-models (limité à main).
-    environment: ml-models
+    # DATABASE_URL et HF_TOKEN : secrets de l'environnement monitoring (limité à main, sans
+    # relecteur : un job planifié ne peut pas attendre une approbation manuelle ; #60).
+    environment: monitoring
     steps:
       - name: Checkout du code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

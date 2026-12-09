@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -131,3 +132,77 @@ def test_importance_globale_rang_et_part_du_gain(tiny_artifacts: Path) -> None:
     assert sum(share for _, share in imp.values()) == pytest.approx(1.0)
     assert imp["AMT_CREDIT"][0] == 1  # la cible ne dépend que du crédit
     assert m.importance is imp  # calculée une seule fois
+
+
+# --- chemin rapide d'un client (#19) ---------------------------------------------------
+
+
+def _record(**overrides: object) -> dict[str, object]:
+    row: dict[str, object] = {
+        "AMT_CREDIT": 700_000.0,
+        "CODE_GENDER": "M",
+        "DAYS_REGISTRATION": -2_000.0,
+    }
+    row.update(overrides)
+    return row
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {},
+        {"CODE_GENDER": "Z"},  # catégorie inconnue → -1
+        {"CODE_GENDER": None},  # catégorie manquante → -1
+        {"AMT_CREDIT": None},  # numérique manquant → NaN
+        {"AMT_CREDIT": 12},  # entier → flottant
+        {"AMT_CREDIT": True},  # booléen → 1.0, comme pandas
+    ],
+)
+def test_encode_record_identique_a_encode(
+    tiny_artifacts: Path, overrides: dict[str, object]
+) -> None:
+    m = load_model(tiny_artifacts)
+    record = _record(**overrides)
+    np.testing.assert_array_equal(m.encode_record(record), m.encode(pd.DataFrame([record])))
+
+
+def test_encode_record_colonne_absente_refusee(tiny_artifacts: Path) -> None:
+    m = load_model(tiny_artifacts)
+    record = _record()
+    del record["DAYS_REGISTRATION"]
+    with pytest.raises(ValueError, match="DAYS_REGISTRATION"):
+        m.encode_record(record)
+
+
+@pytest.mark.parametrize("bad", ["abc", [1.0]])
+def test_encode_record_valeur_illisible_refusee(tiny_artifacts: Path, bad: object) -> None:
+    m = load_model(tiny_artifacts)
+    with pytest.raises(ValueError, match="AMT_CREDIT"):
+        m.encode_record(_record(AMT_CREDIT=bad))
+
+
+def test_score_record_identique_a_predict(tiny_artifacts: Path) -> None:
+    m = load_model(tiny_artifacts)
+    for amount in (150_000.0, 700_000.0, 900_000.0):
+        expected = float(m.predict(_frame(AMT_CREDIT=amount))["prob_default"].iloc[0])
+        assert m.score_record(_record(AMT_CREDIT=amount)) == expected
+
+
+def test_un_client_predit_sur_un_seul_thread(
+    tiny_artifacts: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Sur une ligne, le pool OpenMP coûte plus qu'il ne rapporte (queue p95 de 6 ms, #19).
+    import lightgbm as lgb
+
+    seen: list[object] = []
+    original = lgb.Booster.predict
+
+    def spy(self: lgb.Booster, data: Any, *args: Any, **kwargs: Any) -> Any:
+        seen.append(kwargs.get("num_threads"))
+        return original(self, data, *args, **kwargs)
+
+    monkeypatch.setattr(lgb.Booster, "predict", spy)
+    m = load_model(tiny_artifacts)
+    m.score_record(_record())
+    m.explain_record(_record())
+    assert seen == [1, 1, 1]

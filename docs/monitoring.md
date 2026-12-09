@@ -16,7 +16,7 @@ chaque groupe de colonnes servant un usage du monitoring.
 | Identité | `client_ref` : HMAC-SHA256 de `SK_ID_CURR` (route de démo seulement) | suivre les appels d'un même client **sans** l'identifier |
 | Entrées | `features` : les 122 features validées ; pour un 422, le corps reçu (tronqué à 64 Kio) ; rien pour un 401 | dérive des données (Evidently, v0.4.0) |
 | Sorties | `prob_default`, `decision`, `threshold`, `warnings`, `n_warnings` | dérive des scores, taux de refus, valeurs hors bornes |
-| Performance | `latency_ms` (requête complète), `inference_ms` (encodage et `model.predict` ; plus les contributions SHAP sur `/predict/explain`) | latence, latences anormales, comparaison avant/après optimisation |
+| Performance | `latency_ms` (requête complète), `inference_ms` (encodage et prédiction du modèle, `score_record` ; plus les contributions SHAP sur `/predict/explain`) | latence, latences anormales, comparaison avant/après optimisation |
 | Erreurs | `status_code`, `error_type` (`unauthorized`, `not_found`, `validation`, `client_error`, `internal`), `error_detail` (détail compact du 422) | taux d'erreur, champs le plus souvent refusés |
 
 `source` vaut `api` (trafic de production, y compris la simulation), `ui-demo` (interface
@@ -63,7 +63,7 @@ locale aurait perdu les données à chaque release.
 | Pseudonymisation | `SK_ID_CURR` jamais stocké en clair (HMAC dérivé de la clé d'API ; une rotation de la clé change les pseudonymes) ; `path` = gabarit de route, sans l'identifiant |
 | Limitation de la conservation | 30 jours en base, archives supprimées avec le projet |
 | Localisation | Neon en UE (Francfort), dataset d'archive privé |
-| Sécurité | accès par secret (`DATABASE_URL`, environnement GitHub `ml-models` limité à `main`, secret du Space) ; chiffrement au repos assuré par Neon ; TLS obligatoire (`sslmode=require`) |
+| Sécurité | accès par secret (`DATABASE_URL`, environnements GitHub `ml-models` et `monitoring` limités à `main`, secret du Space) ; chiffrement au repos assuré par Neon ; TLS obligatoire (`sslmode=require`) |
 | Pistes non implémentées (oral) | chiffrement applicatif des colonnes sensibles ; rôles Postgres séparés (écriture seule pour l'API, lecture seule pour le dashboard) |
 
 Les features restent des données personnelles (revenus, âge, genre) : elles sont gardées
@@ -79,6 +79,27 @@ API_KEY=… uv run python scripts/simulate_traffic.py --p6 <dossier P6> \
 Clients tirés de `clients.db` de P6 (jeu de test Kaggle, local), envoyés tels quels : leur
 écart au jeu d'entraînement est une vraie dérive. 5 % de requêtes violent une règle métier
 (422) et 2 % n'ont pas de clé (401).
+
+## Captures du stockage (livrable 7)
+
+Captures rangées dans [`docs/monitoring/`](monitoring/) :
+
+| Capture | Ce qu'elle montre |
+|---|---|
+| `space-monitoring-30j.png` | dashboard du Space sur 30 jours : 3 000 appels de production simulés lus dans Neon, avec acceptation, latence p50 et p95, inférence et distribution des scores |
+| `neon-tables.png` (👤) | console Neon : projet `credit-scoring-P8` en région `aws-eu-central-1`, tables `prediction_logs` et `drift_reports` |
+| `neon-requete.png` (👤) | console SQL Neon : une requête de la section suivante (volume et latence par heure) |
+
+![dashboard Monitoring du Space, 30 jours](monitoring/space-monitoring-30j.png)
+
+**Adéquation aux exigences du monitoring** : chaque indicateur demandé est lu dans une
+colonne stockée.
+- Distribution des scores : `prob_default`.
+- Latence : `latency_ms`.
+- Temps d'inférence : `inference_ms`.
+- Anomalies opérationnelles : `status_code` et `error_type`.
+- Dérive : `features`, en JSONB, comparé à la référence.
+- Dernier rapport de dérive : la table `drift_reports`.
 
 ## Requêtes d'exemple (console SQL Neon)
 
